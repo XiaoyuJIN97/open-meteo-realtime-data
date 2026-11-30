@@ -12,6 +12,10 @@ def is_fresh(data_dir: Path, *, now=None, rolling_days=100, forecast_days=3) -> 
     now = now or datetime.now(UTC)
     local = now.astimezone(ZoneInfo('Europe/Brussels'))
     cutoff = datetime.combine(local.date(), time(16, 30), ZoneInfo('Europe/Brussels'))
+    # Before today's evening window, accept a sufficiently complete refresh
+    # from the previous evening. Never skip checking actual coverage.
+    if local < cutoff:
+        cutoff -= timedelta(days=1)
     manifest_path = data_dir / 'update_manifest.csv'
     if not manifest_path.exists():
         return False

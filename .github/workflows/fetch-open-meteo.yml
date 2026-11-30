@@ -2,12 +2,14 @@ name: Fetch Open-Meteo Weather Data
 
 on:
   schedule:
-    # 16:30 local across summer/winter, with later retries for delayed GitHub jobs.
+    # Afternoon refresh plus morning recovery; freshness checks deduplicate work.
+    # Do not reject delayed runs by wall-clock time: they may start after midnight.
     - cron: "30 14 * * *"
     - cron: "30 15 * * *"
     - cron: "30 16 * * *"
     - cron: "30 17 * * *"
     - cron: "30 19 * * *"
+    - cron: "17 6,10 * * *"
   workflow_dispatch:
     inputs:
       start_date:
@@ -34,17 +36,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Brussels schedule guard
+      - name: Check collection eligibility
         id: clock
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          elif [ "$(TZ=Europe/Brussels date +%H%M)" -ge 1630 ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Before the 16:30 Brussels collection window; no collection attempted." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          # An old scheduled trigger may start on the next local date.
+          # Always inspect data freshness instead of reporting a skipped success.
+          echo "run=true" >> "$GITHUB_OUTPUT"
 
       # Code always comes from the workflow revision, never the historical data branch.
       - uses: actions/checkout@v4
