@@ -161,3 +161,14 @@ def test_http_connection_is_reused_across_retries_and_requests(monkeypatch):
     assert f.request_json('test',{'latitude':1},timeout=15,retries=2)=={'ok':True}
     assert f.request_json('test',{'latitude':2},timeout=15,retries=1)=={'ok':True}
     assert len(calls)==3 and calls[-1][1]['params']['latitude']==2
+
+
+def test_delayed_after_midnight_run_checks_previous_evening_and_current_coverage(tmp_path,monkeypatch):
+    cfg,fc=setup(tmp_path,monkeypatch)
+    monkeypatch.setattr(f,'load_config',lambda:(cfg,fc))
+    day=date(2026,11,3)
+    f.append_raw(frame(day-timedelta(days=1),day+timedelta(days=1)),'DE','solar')
+    f.append_manifest([dict(country='DE',target='solar',phase='forecast',collection_time_utc='2026-11-02T17:00:00Z',run_id='evening',path='data/x')])
+    assert freshness.is_fresh(f.DATA_DIR,now=datetime(2026,11,3,1,tzinfo=UTC),rolling_days=1,forecast_days=1)
+    assert not freshness.is_fresh(f.DATA_DIR,now=datetime(2026,11,3,17,tzinfo=UTC),rolling_days=1,forecast_days=1)
+    assert not freshness.is_fresh(f.DATA_DIR,now=datetime(2026,11,3,1,tzinfo=UTC),rolling_days=2,forecast_days=1)
